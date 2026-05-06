@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>电解水微观过程 - 分子分解与重组 | 3D科学可视化</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Microsoft YaHei', 'Segoe UI', 'Roboto', 'PingFang SC', sans-serif;
+        }
+        
+        /* 左侧信息面板 */
+        .info-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(10, 15, 28, 0.85);
+            backdrop-filter: blur(14px);
+            border-radius: 18px;
+            padding: 16px 22px;
+            z-index: 200;
+            border: 3px solid #4ac7ff;
+            box-shadow: 0 0 20px rgba(74, 199, 255, 0.4);
+            pointer-events: auto;
+            width: fit-content;
+            max-width: 320px;
+        }
+        .info-panel h3 {
+            margin: 0 0 8px 0;
+            color: #4ac7ff;
+            font-size: 18px;
+            text-align: center;
+        }
+        .info-panel .equation {
+            font-size: 16px;
+            font-weight: bold;
+            background: rgba(0,0,0,0.5);
+            padding: 6px 12px;
+            border-radius: 40px;
+            text-align: center;
+            color: #ffdd99;
+            font-family: monospace;
+            margin: 8px 0;
+        }
+        .info-panel p {
+            font-size: 12px;
+            color: #ddd;
+            line-height: 1.4;
+        }
+        .phase-status {
+            color: #ffaa66;
+            font-size: 12px;
+            border-top: 1px solid rgba(255,255,255,0.2);
+            margin-top: 10px;
+            padding-top: 8px;
+        }
+        
+        /* 右侧图例 */
+        .legend-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(8, 12, 24, 0.85);
+            backdrop-filter: blur(12px);
+            border-radius: 18px;
+            padding: 12px 18px;
+            z-index: 200;
+            border: 1px solid rgba(255,255,255,0.25);
+            box-shadow: 0 6px 14px rgba(0,0,0,0.3);
+            pointer-events: none;
+            min-width: 160px;
+        }
+        .legend-panel h4 {
+            margin: 0 0 10px 0;
+            color: #ffd966;
+            font-size: 15px;
+            text-align: center;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 9px;
+            font-size: 13px;
+            color: #f0f0f0;
+        }
+        .legend-color {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            box-shadow: 0 0 6px rgba(0,0,0,0.5);
+        }
+        .legend-color.oxygen { background: #ff5555; box-shadow: 0 0 6px #ff5555; }
+        .legend-color.hydrogen { background: #aaddff; box-shadow: 0 0 6px #aaddff; }
+        .legend-color.bond { background: #ccccaa; width: 28px; border-radius: 6px; }
+        .legend-note { font-size: 10px; color: #aaa; margin-top: 8px; text-align: center; border-top: 1px solid rgba(255,255,255,0.2); padding-top: 6px; }
+        
+        /* 底部控制栏 */
+        .controls {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            background: rgba(25, 28, 38, 0.92);
+            backdrop-filter: blur(10px);
+            border-radius: 50px;
+            padding: 10px 20px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+            gap: 12px;
+            z-index: 100;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+            border: 1px solid rgba(255,255,255,0.2);
+            pointer-events: auto;
+        }
+        button {
+            background: #3a6ea5;
+            border: none;
+            color: white;
+            padding: 6px 20px;
+            border-radius: 32px;
+            font-size: 14px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+        button:hover { background: #2c5a8c; transform: scale(1.02); }
+        .reset-btn { background: #7e5a3a; }
+        .reset-btn:hover { background: #5e3e2a; }
+        .pause-btn { background: #5a6e3a; }
+        .pause-btn:hover { background: #3e562a; }
+        .speed-control {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(0,0,0,0.6);
+            padding: 5px 16px;
+            border-radius: 36px;
+        }
+        .speed-control span { color: #ddd; font-size: 13px; }
+        input[type="range"] { width: 130px; cursor: pointer; background: #3a6ea5; height: 4px; border-radius: 4px; }
+        .status-text {
+            background: #1e2a36;
+            padding: 5px 18px;
+            border-radius: 36px;
+            color: #ffd966;
+            font-weight: bold;
+            font-size: 13px;
+            font-family: monospace;
+        }
+        .instruction {
+            position: absolute;
+            bottom: 100px;
+            right: 20px;
+            background: rgba(0,0,0,0.5);
+            color: #ccc;
+            font-size: 11px;
+            padding: 5px 12px;
+            border-radius: 18px;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="info-panel">
+        <h3>⚡ 电解水微观过程</h3>
+        <div class="equation">2H₂O → 2H₂ + O₂</div>
+        <p>🧪 阶段①：水分子（V形）电解 → 氢原子 + 氧原子 (键断裂)<br>
+        🔄 阶段②：原子重新组合 → 氢气(H₂) + 氧气(O₂) 新分子形成</p>
+        <div class="phase-status" id="phaseStatus">⚛️ 待机 | 水分子稳定</div>
+    </div>
+    
+    <div class="legend-panel">
+        <h4>🧪 原子 & 化学键</h4>
+        <div class="legend-item"><div class="legend-color oxygen"></div><div class="legend-text"><strong>氧原子</strong> (红)</div></div>
+        <div class="legend-item"><div class="legend-color hydrogen"></div><div class="legend-text"><strong>氢原子</strong> (淡蓝)</div></div>
+        <div class="legend-item"><div class="legend-color bond"></div><div class="legend-text"><strong>共价键</strong> (圆柱)</div></div>
+        <div class="legend-note">负极(-)生成氢气 &nbsp;&nbsp; 正极(+)生成氧气</div>
+    </div>
+    
+    <div class="controls">
+        <button id="startBtn">▶ 开始电解</button>
+        <button id="pauseBtn" class="pause-btn">⏸️ 暂停/继续</button>
+        <button id="resetBtn" class="reset-btn">🔄 重置</button>
+        <div class="speed-control">
+            <span>🐢 动画速度</span>
+            <input type="range" id="speedSlider" min="0.2" max="1.5" step="0.01" value="0.55">
+            <span id="speedValue">0.55</span>
+        </div>
+        <div class="status-text" id="statusLabel">💧 初始状态 | 水分子待电解</div>
+        <button id="resetViewBtn">🎥 重置视角</button>
+    </div>
+    <div class="instruction">🖱️ 拖拽旋转 | 右键平移 | 滚动缩放 | 观察分子分解与重组</div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+        
+        // --- 初始化场景 ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x050b1a);
+        scene.fog = new THREE.FogExp2(0x050b1a, 0.002);
+        
+        const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(6, 3.2, 9);
+        camera.lookAt(0, 0.5, 0);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        document.body.appendChild(renderer.domElement);
+        
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.left = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        document.body.appendChild(labelRenderer.domElement);
+        
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.target.set(0, 0.6, 0);
+        
+        // --- 辅助装饰：星空、电极板、灯光 ---
+        const starGeometry = new THREE.BufferGeometry();
+        const starCount = 1800;
+        const starPos = [];
+        for (let i = 0; i < starCount; i++) {
+            starPos.push((Math.random() - 0.5) * 260, (Math.random() - 0.5) * 150, (Math.random() - 0.5) * 120 - 40);
+        }
+        starGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(starPos), 3));
+        const stars = new THREE.Points(starGeometry, new THREE.PointsMaterial({ color: 0xffffff, size: 0.055, transparent: true, opacity: 0.7 }));
+        scene.add(stars);
+        
+        // 负极板(左侧) 和 正极板(右侧)
+        const cathodeMat = new THREE.MeshStandardMaterial({ color: 0xbbccdd, metalness: 0.6, roughness: 0.3 });
+        const anodeMat = new THREE.MeshStandardMaterial({ color: 0xddbb88, metalness: 0.7, roughness: 0.4 });
+        const negativePlate = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.0, 2.5), cathodeMat);
+        negativePlate.position.set(-4.0, 0.2, 0);
+        negativePlate.castShadow = true;
+        const positivePlate = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.0, 2.5), anodeMat);
+        positivePlate.position.set(4.0, 0.2, 0);
+        positivePlate.castShadow = true;
+        scene.add(negativePlate);
+        scene.add(positivePlate);
+        
+        // 电极文字 (CSS2D)
+        function addElectrodeText(text, pos, color) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            div.style.color = color;
+            div.style.fontSize = '14px';
+            div.style.fontWeight = 'bold';
+            div.style.background = 'rgba(0,0,0,0.6)';
+            div.style.padding = '2px 10px';
+            div.style.borderRadius = '20px';
+            div.style.borderLeft = `3px solid ${color}`;
+            const label = new CSS2DObject(div);
+            label.position.copy(pos);
+            scene.add(label);
+        }
+        addElectrodeText("负极 (-)  氢气产生", new THREE.Vector3(-3.8, 1.1, 1.2), "#88ddff");
+        addElectrodeText("正极 (+)  氧气产生", new THREE.Vector3(3.8, 1.1, 1.3), "#ffaa77");
+        
+        // 灯光
+        const ambient = new THREE.AmbientLight(0x222222, 0.9);
+        scene.add(ambient);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
+        dirLight.position.set(4, 6, 3);
+        scene.add(dirLight);
+        const backLight = new THREE.PointLight(0x6688aa, 0.5);
+        backLight.position.set(0, 1, -3);
+        scene.add(backLight);
+        const fillLight = new THREE.PointLight(0xaa8866, 0.4);
+        fillLight.position.set(1, 2, 2);
+        scene.add(fillLight);
+        
+        // 辅助网格
+        const grid = new THREE.GridHelper(14, 20, 0x4488aa, 0x335577);
+        grid.position.y = -1.1;
+        grid.material.transparent = true;
+        grid.material.opacity = 0.18;
+        scene.add(grid);
+        
+        // --- 化学数据 ---
+        // 水分子键角约104.5°，键长0.55
+        const angle = 104.5 * Math.PI / 180;
+        const bondLen = 0.55;
+        const hOffsetX = Math.sin(angle / 2) * bondLen;
+        const hOffsetZ = Math.cos(angle / 2) * bondLen;
+        const h1Local = new THREE.Vector3( hOffsetX, 0.12,  hOffsetZ);
+        const h2Local = new THREE.Vector3(-hOffsetX, 0.12,  hOffsetZ);
+        
+        // 两个水分子的初始中心位置 (世界坐标)
+        const waterCenters = [
+            { pos: new THREE.Vector3(-1.3, 0.45, 0.6), id: 0 },
+            { pos: new THREE.Vector3( 1.2, 0.35, -0.3), id: 1 }
+        ];
+        
+        // 原子材质
+        const oxygenMat = new THREE.MeshStandardMaterial({ color: 0xff5555, metalness: 0.2, roughness: 0.3, emissive: 0x331111 });
+        const hydrogenMat = new THREE.MeshStandardMaterial({ color: 0xaaddff, metalness: 0.1, roughness: 0.4, emissive: 0x113355 });
+        
+        // 全局变量
+        let atoms = [];            // { mesh, type, startPos, midPos, endPos }
+        let waterBonds = [];       // 存储水分子内部的圆柱体(Mesh)
+        let finalBonds = [];       // 最终H2和O2的圆柱体
+        let animProgress = 0;      // 0 -> 1
+        let isAnimating = false;
+        let animationId = null;
+        let currentSpeed = 0.55;
+        let lastTimestamp = 0;
+        
+        // 定义中间位置（原子分散独立位置）和最终位置（H2和O2分子）
+        // 中间位置: 每个原子在周围漂移散开，不重叠且可见原子独立
+        // 最终位置: 两个氢气分子（4个H，每两个一组）位于左侧负极附近；氧气分子位于右侧正极附近
+        // 预先生成原子列表后再填充具体坐标
+        
+        // 辅助函数: 两点之间圆柱体
+        function createCylBetweenPoints(p1, p2, radius = 0.05, color = 0xccccaa) {
+            const start = new THREE.Vector3(p1.x, p1.y, p1.z);
+            const end = new THREE.Vector3(p2.x, p2.y, p2.z);
+            const direction = new THREE.Vector3().subVectors(end, start);
+            const length = direction.length();
+            const center = start.clone().add(end).multiplyScalar(0.5);
+            const cylinder = new THREE.Mesh(
+                new THREE.CylinderGeometry(radius, radius, length, 8),
+                new THREE.MeshStandardMaterial({ color: color, roughness: 0.4, metalness: 0.2 })
+            );
+            cylinder.position.copy(center);
+            cylinder.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), direction.clone().normalize());
+            return cylinder;
+        }
+        
+        // 构建初始水分子 (带键)
+        function buildInitialWaterMolecules() {
+            // 清理旧数据
+            atoms.forEach(a => { if(a.mesh.parent) scene.remove(a.mesh); });
+            waterBonds.forEach(b => { if(b.parent) scene.remove(b); });
+            finalBonds.forEach(b => { if(b.parent) scene.remove(b); });
+            atoms = [];
+            waterBonds = [];
+            finalBonds = [];
+            
+            // 遍历两个水分子，创建氧原子和氢原子Mesh，并记录初始位置
+            waterCenters.forEach(centerData => {
+                const center = centerData.pos;
+                const oxygenPos = center.clone();
+                const h1Pos = center.clone().add(h1Local);
+                const h2Pos = center.clone().add(h2Local);
+                
+                // 氧原子
+                const oxygen = new THREE.Mesh(new THREE.SphereGeometry(0.32, 36, 36), oxygenMat);
+                oxygen.position.copy(oxygenPos);
+                oxygen.castShadow = true;
+                scene.add(oxygen);
+                // 氢原子
+                const hydrogen1 = new THREE.Mesh(new THREE.SphereGeometry(0.22, 32, 32), hydrogenMat);
+                hydrogen1.position.copy(h1Pos);
+                hydrogen1.castShadow = true;
+                scene.add(hydrogen1);
+                const hydrogen2 = new THREE.Mesh(new THREE.SphereGeometry(0.22, 32, 32), hydrogenMat);
+                hydrogen2.position.copy(h2Pos);
+                hydrogen2.castShadow = true;
+                scene.add(hydrogen2);
+                
+                // 记录原子 (type, mesh, 起始位置)
+                atoms.push({ mesh: oxygen, type: 'O', startPos: oxygenPos.clone(), midPos: null, endPos: null });
+                atoms.push({ mesh: hydrogen1, type: 'H', startPos: h1Pos.clone(), midPos: null, endPos: null });
+                atoms.push({ mesh: hydrogen2, type: 'H', startPos: h2Pos.clone(), midPos: null, endPos: null });
+                
+                // 创建O-H键圆柱
+                const bond1 = createCylBetweenPoints(oxygenPos, h1Pos, 0.045, 0xccbb99);
+                const bond2 = createCylBetweenPoints(oxygenPos, h2Pos, 0.045, 0xccbb99);
+                scene.add(bond1);
+                scene.add(bond2);
+                waterBonds.push(bond1, bond2);
+            });
+            
+            // 现在为每个原子定义中间位置 (独立原子散开) 和最终位置 (组合成H2和O2)
+            // 中间位置: 在原始水分子周围散射，保证视觉分离 (随机偏移)
+            atoms.forEach(atom => {
+                const offset = new THREE.Vector3(
+                    (Math.random() - 0.5) * 1.6,
+                    (Math.random() - 0.5) * 1.2 + 0.3,
+                    (Math.random() - 0.5) * 1.5
+                );
+                atom.midPos = atom.startPos.clone().add(offset);
+            });
+            
+            // 最终位置: 两个氢气分子 (H-H键) 位于左侧区域 (-2 ~ -1.2)，一个氧气分子 (O-O) 位于右侧区域 (1.8~2.5)
+            // 提取所有氢原子和氧原子
+            const hydrogens = atoms.filter(a => a.type === 'H');
+            const oxygens = atoms.filter(a => a.type === 'O');
+            // 氢原子配对: 4个氢 -> 两个H2分子, 每组两个氢原子位置靠近
+            const hGroupPositions = [
+                new THREE.Vector3(-2.4, 0.9, 0.2),   // 第一个H2分子中心
+                new THREE.Vector3(-1.4, 0.5, 1.1)    // 第二个H2分子中心
+            ];
+            const o2Center = new THREE.Vector3(2.2, 0.6, -0.2);
+            // 设定每个氢原子的最终位置: 每组内两个氢原子相距0.45左右
+            const hFinalPositions = [];
+            // 第一组
+            const h1_1 = hGroupPositions[0].clone().add(new THREE.Vector3(0.26, 0.1, 0.18));
+            const h1_2 = hGroupPositions[0].clone().add(new THREE.Vector3(-0.24, -0.05, -0.2));
+            // 第二组
+            const h2_1 = hGroupPositions[1].clone().add(new THREE.Vector3(0.28, -0.1, 0.22));
+            const h2_2 = hGroupPositions[1].clone().add(new THREE.Vector3(-0.27, 0.08, -0.19));
+            hFinalPositions.push(h1_1, h1_2, h2_1, h2_2);
+            // 氧原子最终位置: 彼此靠近形成O2
+            const oFinal1 = o2Center.clone().add(new THREE.Vector3(0.38, 0.05, 0.22));
+            const oFinal2 = o2Center.clone().add(new THREE.Vector3(-0.37, -0.02, -0.24));
+            const oFinalPositions = [oFinal1, oFinal2];
+            
+            // 按顺序分配: atoms中氧原子有两个，氢原子有四个，顺序依次为第一个水分子氧、第一个水分子氢1、氢2、第二个水分子氧、氢1、氢2
+            // 更稳健: 依据当前atoms顺序重新整理: 前两个原子是氧，然后四个氢？
+            // 但atoms构建顺序: 第一个水分子(氧、氢1、氢2) 然后第二个水分子(氧、氢1、氢2) -> 顺序为 O,H,H,O,H,H
+            let oIndex = 0, hIndex = 0;
+            atoms.forEach(atom => {
+                if (atom.type === 'O') {
+                    atom.endPos = oFinalPositions[oIndex++];
+                } else {
+                    atom.endPos = hFinalPositions[hIndex++];
+                }
+            });
+        }
+        
+        // 根据进度更新原子位置 (0~0.45映射到start->mid, 0.45~1映射到mid->end)
+        function updateAtomsByProgress(progress) {
+            if (!atoms.length) return;
+            let t;
+            if (progress <= 0.45) {
+                t = progress / 0.45; // 0..1 插值 start -> mid
+                atoms.forEach(atom => {
+                    const newPos = atom.startPos.clone().lerp(atom.midPos, t);
+                    atom.mesh.position.copy(newPos);
+                });
+                // 分解阶段隐藏水分子键
+                waterBonds.forEach(bond => { if(bond.visible) bond.visible = false; });
+                // 尚未生成最终键
+                finalBonds.forEach(bond => { if(bond.parent) scene.remove(bond); });
+                finalBonds = [];
+            } else {
+                const t2 = (progress - 0.45) / 0.55;
+                atoms.forEach(atom => {
+                    const newPos = atom.midPos.clone().lerp(atom.endPos, t2);
+                    atom.mesh.position.copy(newPos);
+                });
+                // 确保水分子键隐藏
+                waterBonds.forEach(bond => bond.visible = false);
+                // 当接近完成时 (t2 > 0.95) 生成最终化学键
+                if (t2 >= 0.96 && finalBonds.length === 0) {
+                    createFinalMolecularBonds();
+                }
+                // 如果已经创建键，但动画继续，保持键可见
+                if (finalBonds.length && t2 < 0.96) {
+                    // 如果中途重置，清除键的情况在外面处理；正常流程不需要额外动作
+                }
+            }
+        }
+        
+        // 创建最终氢气(H2)和氧气(O2)分子之间的圆柱键
+        function createFinalMolecularBonds() {
+            // 清除之前的final键
+            finalBonds.forEach(b => { if(b.parent) scene.remove(b); });
+            finalBonds = [];
+            // 根据原子最终位置寻找配对: 氢原子两两之间距离最近自动配对 (或者基于分组)
+            const hydrogens = atoms.filter(a => a.type === 'H');
+            const oxygens = atoms.filter(a => a.type === 'O');
+            if (hydrogens.length !== 4 || oxygens.length !== 2) return;
+            // 配对逻辑：基于最终位置的距离进行简单聚类配对
+            const used = new Set();
+            for (let i = 0; i < hydrogens.length; i++) {
+                if (used.has(i)) continue;
+                let closest = -1;
+                let minDist = 0.8;
+                for (let j = i+1; j < hydrogens.length; j++) {
+                    if (used.has(j)) continue;
+                    const dist = hydrogens[i].mesh.position.distanceTo(hydrogens[j].mesh.position);
+                    if (dist < minDist) {
+                        minDist = dist;
+                        closest = j;
+                    }
+                }
+                if (closest !== -1) {
+                    const bond = createCylBetweenPoints(hydrogens[i].mesh.position, hydrogens[closest].mesh.position, 0.055, 0xbbaa99);
+                    scene.add(bond);
+                    finalBonds.push(bond);
+                    used.add(i);
+                    used.add(closest);
+                }
+            }
+            // 氧气键
+            if (oxygens.length === 2) {
+                const oBond = createCylBetweenPoints(oxygens[0].mesh.position, oxygens[1].mesh.position, 0.07, 0xdd8866);
+                scene.add(oBond);
+                finalBonds.push(oBond);
+            }
+            // 更新状态显示
+            document.getElementById('phaseStatus').innerHTML = '✅ 重组完成 | 氢气(H₂) + 氧气(O₂) 分子生成';
+            document.getElementById('statusLabel').innerHTML = '🧪 电解完成 | 氢气与氧气分子已生成';
+        }
+        
+        // 重置所有状态 (清除动画，回到初始水分子带键)
+        function resetSimulation() {
+            if (animationId) cancelAnimationFrame(animationId);
+            isAnimating = false;
+            animProgress = 0;
+            // 清理最终键
+            finalBonds.forEach(b => { if(b.parent) scene.remove(b); });
+            finalBonds = [];
+            // 重新构建水分子场景
+            buildInitialWaterMolecules();
+            // 确保水分子键可见
+            waterBonds.forEach(bond => bond.visible = true);
+            // 更新UI状态
+            document.getElementById('phaseStatus').innerHTML = '💧 初始状态 | 水分子(V形) 待电解';
+            document.getElementById('statusLabel').innerHTML = '💧 初始状态 | 水分子待电解';
+        }
+        
+        // 开始电解动画 (两阶段连续)
+        function startElectrolysis() {
+            if (isAnimating) return;
+            // 如果已经处于完成态(progress接近1且finalBonds存在)但用户再次点击开始，重置再开始?
+            if (animProgress >= 0.99) {
+                resetSimulation();
+            }
+            // 确保起始状态水分子键可见，最终键清除
+            waterBonds.forEach(bond => bond.visible = true);
+            finalBonds.forEach(b => { if(b.parent) scene.remove(b); });
+            finalBonds = [];
+            isAnimating = true;
+            animProgress = 0;
+            lastTimestamp = performance.now();
+            function animateElectrolysis(now) {
+                if (!isAnimating) return;
+                let delta = Math.min(0.033, (now - lastTimestamp) / 1000);
+                lastTimestamp = now;
+                const step = delta * currentSpeed;
+                if (animProgress < 1.0) {
+                    animProgress = Math.min(animProgress + step, 1.0);
+                    updateAtomsByProgress(animProgress);
+                    // 更新界面状态文本
+                    if (animProgress < 0.45) {
+                        document.getElementById('phaseStatus').innerHTML = '⚡ 电解阶段① | 水分子键断裂 → 氢原子 & 氧原子分离';
+                        document.getElementById('statusLabel').innerHTML = '⚡ 电解中... 分子分解为独立原子';
+                    } else if (animProgress < 0.95) {
+                        document.getElementById('phaseStatus').innerHTML = '🔄 电解阶段② | 原子重组 → 氢气(H₂)和氧气(O₂)分子';
+                        document.getElementById('statusLabel').innerHTML = '🔄 原子正在重新组合成新分子';
+                    } else {
+                        document.getElementById('phaseStatus').innerHTML = '✅ 电解完成 | 氢气+氧气生成';
+                        document.getElementById('statusLabel').innerHTML = '✅ 电解完成，氢气氧气分子已形成';
+                    }
+                    animationId = requestAnimationFrame(animateElectrolysis);
+                } else {
+                    // 动画结束确保最终键生成
+                    if (finalBonds.length === 0) createFinalMolecularBonds();
+                    isAnimating = false;
+                    cancelAnimationFrame(animationId);
+                    animationId = null;
+                    document.getElementById('phaseStatus').innerHTML = '🏁 反应终结 | 氢气(H₂) 氧气(O₂) 稳定';
+                    document.getElementById('statusLabel').innerHTML = '✅ 电解完成，可拖拽观察分子结构';
+                }
+            }
+            lastTimestamp = performance.now();
+            if (animationId) cancelAnimationFrame(animationId);
+            animationId = requestAnimationFrame(animateElectrolysis);
+        }
+        
+        function pauseOrResume() {
+            if (!isAnimating) {
+                // 如果不在动画中且进度未满，可以继续；如果进度接近1不再继续
+                if (animProgress < 1.0 && animProgress > 0) {
+                    isAnimating = true;
+                    lastTimestamp = performance.now();
+                    function resumeAnimate(now) {
+                        if (!isAnimating) return;
+                        let delta = Math.min(0.033, (now - lastTimestamp) / 1000);
+                        lastTimestamp = now;
+                        const step = delta * currentSpeed;
+                        if (animProgress < 1.0) {
+                            animProgress = Math.min(animProgress + step, 1.0);
+                            updateAtomsByProgress(animProgress);
+                            animationId = requestAnimationFrame(resumeAnimate);
+                        } else {
+                            if (finalBonds.length === 0) createFinalMolecularBonds();
+                            isAnimating = false;
+                            cancelAnimationFrame(animationId);
+                            animationId = null;
+                        }
+                    }
+                    if (animationId) cancelAnimationFrame(animationId);
+                    animationId = requestAnimationFrame(resumeAnimate);
+                } else if (animProgress >= 1.0) {
+                    // 已完成，不做响应
+                    return;
+                } else {
+                    startElectrolysis();
+                }
+            } else {
+                isAnimating = false;
+                if (animationId) cancelAnimationFrame(animationId);
+                animationId = null;
+            }
+        }
+        
+        // --- UI绑定 ---
+        document.getElementById('startBtn').onclick = () => startElectrolysis();
+        document.getElementById('pauseBtn').onclick = () => pauseOrResume();
+        document.getElementById('resetBtn').onclick = () => {
+            if (animationId) cancelAnimationFrame(animationId);
+            isAnimating = false;
+            resetSimulation();
+            animProgress = 0;
+            animationId = null;
+        };
+        const speedSlider = document.getElementById('speedSlider');
+        const speedVal = document.getElementById('speedValue');
+        speedSlider.oninput = (e) => {
+            currentSpeed = parseFloat(e.target.value);
+            speedVal.innerText = currentSpeed.toFixed(2);
+        };
+        document.getElementById('resetViewBtn').onclick = () => {
+            camera.position.set(6, 3.2, 9);
+            controls.target.set(0, 0.6, 0);
+            controls.update();
+        };
+        
+        // 初始化场景
+        buildInitialWaterMolecules();
+        
+        // 星空缓慢旋转
+        function starAnim() {
+            stars.rotation.y += 0.002;
+            stars.rotation.x += 0.0008;
+            requestAnimationFrame(starAnim);
+        }
+        starAnim();
+        
+        // 主渲染循环
+        function renderLoop() {
+            controls.update();
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+            requestAnimationFrame(renderLoop);
+        }
+        renderLoop();
+        
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        
+        // 添加微小悬浮粒子（增加电解氛围）
+        const particleGeo = new THREE.BufferGeometry();
+        const particleCount = 400;
+        const particlePos = [];
+        for(let i=0;i<particleCount;i++) {
+            particlePos.push((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 4 + 0.2, (Math.random() - 0.5) * 8);
+        }
+        particleGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(particlePos), 3));
+        const particleMat = new THREE.PointsMaterial({ color: 0x88aaff, size: 0.025, transparent: true, opacity: 0.3 });
+        const particles = new THREE.Points(particleGeo, particleMat);
+        scene.add(particles);
+    </script>
+</body>
+</html>
